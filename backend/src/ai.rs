@@ -183,6 +183,38 @@ pub fn provision_companion(
     server.notify(household);
     Ok(json!({"url":server.config.origin,"token":token}))
 }
+/// Switches a household to an API provider, keeping its prompts and other
+/// choices as well as the companion's pairing. Returns the previous settings.
+pub fn use_api(
+    server: &Server,
+    household: &str,
+    base_url: &str,
+    model: &str,
+    image_model: &str,
+    reasoning: &str,
+    key: &str,
+) -> Result<Value> {
+    if key.is_empty() || key.len() > 2048 {
+        return Err(ApiError::bad("Pass the API key on stdin."));
+    }
+    let previous = optional_provider(server, household)?.0;
+    let config = ProviderConfig {
+        enabled: true,
+        transport: "api".into(),
+        base_url: base_url.into(),
+        model: model.into(),
+        image_model: image_model.into(),
+        reasoning_effort: reasoning.into(),
+        response_format: "schema".into(),
+        token_parameter: "omit".into(),
+        ..previous.clone()
+    };
+    validate_config(&config)?;
+    let secret = encrypt(server, key)?;
+    server.db.lock()?.execute("INSERT INTO providers(household_id,config,secret) VALUES(?1,?2,?3) ON CONFLICT(household_id) DO UPDATE SET config=excluded.config,secret=excluded.secret",params![household,serde_json::to_string(&config)?,secret])?;
+    server.notify(household);
+    Ok(json!(previous))
+}
 pub async fn check_companion(server: &Server, household: &str, images: bool) -> Result<Value> {
     let (config, key) = provider(server, household)?;
     if config.transport != "companion" {
@@ -316,6 +348,19 @@ pub(crate) async fn send(
     if config.transport == "companion" {
         return crate::companion::send(server, household, path, body).await;
     }
+    if let (Some(base), Some(body)) = (crate::gemini::native_base(&config.base_url, path), body) {
+        let (path, native) = crate::gemini::request(body)?;
+        let ask = || {
+            let request = server.client.post(format!("{base}/{path}"));
+            receive(request.header("x-goog-api-key", key).json(&native))
+        };
+        // Now and then a drawing has an unusable background; a second one
+        // rarely does.
+        if let Ok(image) = crate::gemini::response(body, &ask().await?).await {
+            return Ok(image);
+        }
+        return crate::gemini::response(body, &ask().await?).await;
+    }
     let url = format!("{}/{}", config.base_url.trim_end_matches('/'), path);
     let mut request = if let Some(body) = body {
         server.client.post(&url).json(body)
@@ -325,6 +370,9 @@ pub(crate) async fn send(
     if !key.is_empty() {
         request = request.bearer_auth(key);
     }
+    receive(request).await
+}
+async fn receive(request: reqwest::RequestBuilder) -> Result<Value> {
     let response = request.send().await.map_err(|error| {
         ApiError(
             StatusCode::BAD_GATEWAY,
@@ -921,7 +969,8 @@ pub(crate) async fn render_image(
         if config.image_model.starts_with("gpt-image-2") {
             body["size"] = json!("816x816");
         }
-        if config.transport == "companion"
+        if (config.transport == "companion"
+            || crate::gemini::native_base(&config.base_url, "images/generations").is_some())
             && config.prompts.item_image == SystemPrompts::default().item_image
         {
             body["reference_images"] = json!([format!(

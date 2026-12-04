@@ -10,6 +10,14 @@ The provider must accept images to identify clothing/tag details. Text-only mode
 
 For background edits, choose an image model supporting `/images/edits` with inline reference images and a base64 result. Providers differ; unsupported editing reports an error and retains originals. The preservation prompt cannot guarantee unchanged garment details. Compare manually. Enhanced attachments are tracked on the server and excluded from Vinted exports.
 
+The same settings can be changed from a shell in the container, with the key on stdin: `littlewardrobe-api --use-api BASE_URL MODEL IMAGE_MODEL REASONING [HOUSEHOLD_ID]`. It prints the previous settings without the key and keeps the companion's pairing, so you can switch back in Settings.
+
+### Google Gemini
+
+Use the base URL `https://generativelanguage.googleapis.com/v1beta/openai/`, strict JSON Schema, and no token parameter (the limit would include reasoning). Flash models accept reasoning efforts up to `high`; `xhigh` is refused. Use a paid-tier key: Google may use free-tier requests to improve its products.
+
+Chat uses the compatible endpoint. Image requests go to the native API instead (`backend/src/gemini.rs`), because the compatible endpoint doesn't serve the Gemini image models. Background edits with `gemini-3.1-flash-image` redraw the photo, so compare the garment with the original.
+
 ## Quick add in the background
 
 Use **Quick add** in the wardrobe to open a modal for one piece. Add up to four front, back, tag or detail photos, using the camera or gallery, then choose each photo's type. The active child, location, status, category, size and season filters become editable starting values; search text is not copied. Explicit starting values remain unchanged when AI finishes the other fields. Unselected category, size, size system and season can be suggested by AI.

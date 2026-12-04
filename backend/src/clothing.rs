@@ -745,7 +745,7 @@ pub async fn enhance(
         .ok_or_else(|| ApiError::bad("Photo not found."))?
     };
     use base64::Engine;
-    let body = json!({"model":config.image_model,"image":[{"image_url":format!("data:{mime};base64,{}",base64::engine::general_purpose::STANDARD.encode(&bytes))}],"prompt":"Edit only the background of this actual second-hand garment photo to plain warm ivory. Preserve the photographed garment exactly: same shape, color, fabric, pattern, logo, folds, stains, pilling, fading, holes and every visible defect. Do not repair, beautify, replace or redraw the garment. No text, watermark, model or additional objects. This is a proposed edited image requiring human comparison to the original.","size":config.image_size,"n":1});
+    let body = json!({"model":config.image_model,"image":[{"image_url":format!("data:{mime};base64,{}",base64::engine::general_purpose::STANDARD.encode(&bytes))}],"prompt":"Edit only the background of this actual second-hand garment photo to plain warm ivory. Preserve the photographed garment exactly: same shape, color, fabric, pattern, logo, folds, stains, pilling, fading, holes and every visible defect. Do not repair, beautify, replace or redraw the garment. Keep the camera angle, framing, scale and position of every part unchanged; where the photo cuts the garment off, it stays cut off at the same edge. Do not add stains or wear. No text, watermark, model or additional objects. This is a proposed edited image requiring human comparison to the original.","size":config.image_size,"n":1});
     let result = ai::send(
         &server,
         &actor.household_id,
