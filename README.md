@@ -78,7 +78,7 @@ nix develop --command npm run build
 nix develop --command npm run test:production
 ```
 
-`test:production` runs the production build in headless Chromium against a temporary database and a fake AI provider, with a desktop and a phone session editing the same household. `npm run test:oidc` and `npm run test:container` cover passkey sign-in and the built image. [docs/PLAN.md](docs/PLAN.md) has the requirements and design notes.
+`test:production` runs the production build in headless Chromium against a temporary database and a fake AI provider, with a desktop and a phone session editing the same household. `npm run test:oidc` and `npm run test:container` cover passkey sign-in and the built image. [docs/DESIGN.md](docs/DESIGN.md) has the requirements and design decisions.
 
 ## Credits
 

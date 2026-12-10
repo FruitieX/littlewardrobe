@@ -32,7 +32,7 @@ spec:
                 name: littlewardrobe-server-env
           env:
             - name: LITTLEWARDROBE_ORIGIN
-              value: https://littlewardrobe.fruitiex.org
+              value: https://wardrobe.example.com
             - name: RUST_LOG
               value: littlewardrobe_api=info
           ports:

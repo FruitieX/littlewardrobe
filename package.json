@@ -11,8 +11,6 @@
     "build": "vite build && node scripts/build-pwa.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "node scripts/verify-production.mjs",
-    "mockups": "node scripts/verify-production.mjs",
     "test:production": "node scripts/verify-production.mjs",
     "test:container": "node scripts/verify-container.mjs",
     "test:oidc": "node scripts/verify-oidc.mjs",
