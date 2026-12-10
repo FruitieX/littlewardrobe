@@ -9,8 +9,6 @@ mod db;
 mod domain;
 mod error;
 mod gemini;
-mod icon_jobs;
-mod insights;
 mod model;
 mod oidc;
 mod photo_jobs;
@@ -106,7 +104,6 @@ pub fn app(server: Server) -> Router {
         .route("/api/operations", post(api::mutate))
         .route("/api/events", get(api::stream))
         .route("/api/history", get(api::history))
-        .route("/api/insights", get(insights::insights))
         .route("/api/images", post(api::upload))
         .route("/api/images/cleanup", post(api::cleanup_images))
         .route(
@@ -126,7 +123,6 @@ pub fn app(server: Server) -> Router {
         )
         .route("/api/ai/models", get(ai::models))
         .route("/api/ai/test", post(ai::test))
-        .route("/api/ai/assistant", post(ai::assistant))
         .route("/api/sales/{id}/export", get(clothing::export_listing))
         .route("/api/ai/analyze", post(clothing::analyze))
         .route(
@@ -136,11 +132,6 @@ pub fn app(server: Server) -> Router {
         .route("/api/ai/photo-jobs/{id}", post(photo_jobs::manage))
         .route("/api/ai/listing", post(clothing::draft_listing))
         .route("/api/ai/enhance", post(clothing::enhance))
-        .route("/api/ai/image", post(ai::generate_image))
-        .route(
-            "/api/ai/item-icons",
-            get(icon_jobs::status).post(icon_jobs::manage),
-        )
         .route(
             "/api/ai/companion",
             post(companion::pair).delete(companion::disconnect),
@@ -438,7 +429,6 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let bind = std::env::var("LITTLEWARDROBE_BIND").unwrap_or_else(|_| "127.0.0.1:3002".into());
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("Little Wardrobe API listening on {bind}");
-    icon_jobs::start(server.clone()).map_err(|error| error.1)?;
     photo_jobs::start(server.clone()).map_err(|error| error.1)?;
     axum::serve(listener, app(server))
         .with_graceful_shutdown(async {

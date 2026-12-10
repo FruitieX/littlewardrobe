@@ -126,8 +126,6 @@ try {
       name: 'Sam',
       password: 'a sufficiently long password',
       householdName: 'Our family',
-      timeZone: 'Europe/Helsinki',
-      samples: false,
     }),
   })
   assert.equal(setup.status, 200)

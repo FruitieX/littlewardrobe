@@ -59,7 +59,7 @@ impl Database {
             [],
             |row| row.get(0),
         )?;
-        if version > 9 {
+        if version > 10 {
             return Err(ApiError::internal(
                 "This database was created by a newer Little Wardrobe version. Restore a compatible backup before downgrading.",
             ));
@@ -109,6 +109,11 @@ impl Database {
             conn.execute_batch(include_str!("../migrations/009_oidc.sql"))?;
             conn.execute_batch("COMMIT")?;
         }
+        if version < 10 {
+            conn.execute_batch("BEGIN IMMEDIATE")?;
+            conn.execute_batch(include_str!("../migrations/010_remove_shopping.sql"))?;
+            conn.execute_batch("COMMIT")?;
+        }
         conn.execute(
             "DELETE FROM companion_jobs WHERE deadline < unixepoch()",
             [],
@@ -116,10 +121,6 @@ impl Database {
         conn.execute("DELETE FROM sessions WHERE expires_at < unixepoch()", [])?;
         conn.execute("DELETE FROM invitations WHERE expires_at < unixepoch()", [])?;
         conn.execute("DELETE FROM oidc_logins WHERE expires_at < unixepoch()", [])?;
-        conn.execute(
-            "DELETE FROM ai_proposals WHERE created_at < unixepoch()-86400",
-            [],
-        )?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

@@ -1,21 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { X, ArrowUpRight } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { WardrobeMark } from './WardrobeIdentity'
-import { APP_NAME } from '../lib/brand'
-import { FoodIcon } from './FoodIcon'
 
-export function Brand() {
-  return (
-    <span className="brand">
-      <span className="brand-mark">
-        <WardrobeMark size={32} />
-      </span>
-      <span>{APP_NAME}</span>
-      <span className="brand-dot">.</span>
-    </span>
-  )
-}
 export function Modal({
   open,
   onOpenChange,
@@ -54,9 +40,6 @@ export function Modal({
     </Dialog.Root>
   )
 }
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return <span className="eyebrow">{children}</span>
-}
 export function SectionTitle({
   title,
   count,
@@ -74,29 +57,4 @@ export function SectionTitle({
       {children}
     </div>
   )
-}
-export function EmptyState({
-  icon,
-  title,
-  text,
-  children,
-}: {
-  icon: string
-  title: string
-  text: string
-  children?: ReactNode
-}) {
-  return (
-    <div className="empty-state">
-      <span className="empty-icon">
-        <FoodIcon value={icon} />
-      </span>
-      <h3>{title}</h3>
-      <p>{text}</p>
-      {children}
-    </div>
-  )
-}
-export function SmallArrow() {
-  return <ArrowUpRight size={17} />
 }

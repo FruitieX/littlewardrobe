@@ -53,7 +53,6 @@ export function AuthScreen({
   const [password, setPassword] = useState('')
   const [setupToken, setSetupToken] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
-  const [samples] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   // With passkey sign-in configured, lead with it; a device that last used a
@@ -165,9 +164,6 @@ export function AuthScreen({
                         name,
                         password,
                         householdName: household,
-                        timeZone:
-                          Intl.DateTimeFormat().resolvedOptions().timeZone,
-                        samples,
                       }
                     : mode === 'join'
                       ? { token: invite, email, name, password }
@@ -300,7 +296,7 @@ export function AuthScreen({
                 <ArrowRight size={18} />
               )}
               {busy
-                ? 'Opening your basket…'
+                ? 'Opening your wardrobe…'
                 : mode === 'setup'
                   ? 'Create our household'
                   : mode === 'join'

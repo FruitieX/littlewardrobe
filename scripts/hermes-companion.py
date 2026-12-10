@@ -33,7 +33,7 @@ def validate_config(config):
     return config
 
 def chat_body(body):
-    instructions='\n'.join(message['content'] for message in body['messages'] if message['role'] in ('system','developer')) or 'You are a helpful family shopping assistant.'
+    instructions='\n'.join(message['content'] for message in body['messages'] if message['role'] in ('system','developer')) or 'You are a helpful family wardrobe assistant.'
     def user_content(content):
         if isinstance(content,str):
             return [{'type':'input_text','text':content}]

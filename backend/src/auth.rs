@@ -277,9 +277,6 @@ pub struct Setup {
     pub name: String,
     pub password: String,
     pub household_name: String,
-    pub time_zone: String,
-    #[serde(default)]
-    pub samples: bool,
 }
 pub async fn setup(
     State(server): State<Server>,
@@ -300,10 +297,6 @@ pub async fn setup(
     } else {
         self::name(&input.household_name)?
     };
-    input
-        .time_zone
-        .parse::<chrono_tz::Tz>()
-        .map_err(|_| ApiError::bad("Choose a valid time zone."))?;
     let hash = hash_password(input.password).await?;
     let recovery = token();
     let user_id = Uuid::new_v4().to_string();
@@ -321,7 +314,7 @@ pub async fn setup(
             params![
                 household_id,
                 household_name,
-                serde_json::to_string(&crate::model::fresh_state(input.samples, input.time_zone))?
+                serde_json::to_string(&crate::model::HouseholdState::default())?
             ],
         )?;
         tx.execute("INSERT INTO users(id,household_id,email,name,password_hash,role,recovery_hash) VALUES(?1,?2,?3,?4,?5,'owner',?6)", params![user_id, household_id, email, name, hash, digest(&recovery)])?;

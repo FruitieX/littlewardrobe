@@ -1,28 +1,29 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { initialState, recipes } from './data'
-import type { AppState } from './data'
+import type { HouseholdState } from './api/HouseholdState'
 import type { SessionInfo } from './api/SessionInfo'
 import type { Operation } from './api/Operation'
 import type { Mutation } from './api/Mutation'
-import { getShoppingItems } from './meal-shopping'
 import { diffState, optimistic } from './sync'
 import { api, HttpError, post } from './http'
 import { AuthScreen } from '../components/AuthScreen'
 import { Modal } from '../components/ui'
 
-type Snapshot = { revision: number; state: AppState; eventId?: string }
-type Pending = Mutation & { failed?: string; storeId?: string }
+type Snapshot = { revision: number; state: HouseholdState; eventId?: string }
+type Pending = Mutation & { failed?: string }
 type SyncStatus = 'connecting' | 'live' | 'offline' | 'syncing'
 type ContextValue = {
-  state: AppState
+  state: HouseholdState
   ready: boolean
   session: SessionInfo
   status: SyncStatus
   pending: Pending[]
   error: string
   clearError: () => void
-  update: (fn: (state: AppState) => AppState, label?: string) => void
+  update: (
+    fn: (state: HouseholdState) => HouseholdState,
+    label?: string,
+  ) => void
   action: (operation: Operation) => void
   retry: () => void
   resolvePending: (id: string, discard: boolean) => void
@@ -41,6 +42,12 @@ function read<T>(key: string): T | null {
 function write(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value))
 }
+const emptyState: HouseholdState = {
+  garments: [],
+  children: [],
+  locations: [],
+  saleListings: [],
+}
 function queueKey(session: SessionInfo, tab: string) {
   return `littlewardrobe:queue:${session.householdId}:${session.user.id}:${tab}`
 }
@@ -49,7 +56,7 @@ function cacheKey(session: SessionInfo) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(initialState)
+  const [state, setState] = useState(emptyState)
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [ready, setReady] = useState(false)
   const [booted, setBooted] = useState(false)
@@ -63,7 +70,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const current = useRef(state)
   const queue = useRef<Pending[]>([])
   const tab = useRef('')
-  const shop = useRef('')
   const flushing = useRef(false)
   const activeSession = useRef<SessionInfo | null>(null)
   const refreshRef = useRef<() => Promise<void>>(async () => {})
@@ -123,12 +129,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
           /* Preserve the server snapshot if an offline target has vanished. */
         }
       }
-    const selected = next.stores.some((store) => store.id === shop.current)
-      ? shop.current
-      : next.stores.some((store) => store.id === next.storeId)
-        ? next.storeId
-        : next.stores[0].id
-    next = { ...next, storeId: selected }
     current.current = next
     setState(next)
     setPending([...queue.current])
@@ -251,8 +251,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : (sessionStorage.getItem('littlewardrobe:tab') ?? crypto.randomUUID())
       sessionStorage.setItem('littlewardrobe:tab', tab.current)
     }
-    shop.current =
-      localStorage.getItem(`littlewardrobe:shop:${session.user.id}`) ?? ''
     server.current = read<Snapshot>(cacheKey(session))
     queue.current = read<Pending[]>(queueKey(session, tab.current)) ?? []
     if (server.current) {
@@ -349,31 +347,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   function action(operation: Operation) {
     if (!activeSession.current || !server.current) return
-    queue.current.push({
-      id: crypto.randomUUID(),
-      operation,
-      storeId: current.current.storeId,
-    })
+    queue.current.push({ id: crypto.randomUUID(), operation })
     publish()
     void flushRef.current()
   }
   function update(
-    fn: (state: AppState) => AppState,
+    fn: (state: HouseholdState) => HouseholdState,
     label = 'Household update',
   ) {
-    const before = current.current,
-      after = fn(before)
-    if (after.storeId !== before.storeId) {
-      shop.current = after.storeId
-      if (activeSession.current)
-        localStorage.setItem(
-          `littlewardrobe:shop:${activeSession.current.user.id}`,
-          after.storeId,
-        )
-      current.current = { ...before, storeId: after.storeId }
-      setState(current.current)
-    }
-    const changes = diffState(before, after)
+    const changes = diffState(current.current, fn(current.current))
     if (changes.length) action({ type: 'patch', changes, label })
   }
   async function signOut() {
@@ -417,7 +399,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (!booted)
     return (
       <div className="auth-loading" role="status">
-        Opening your basket…
+        Opening your wardrobe…
       </div>
     )
   if (!session)
@@ -498,12 +480,5 @@ export function AppProvider({ children }: { children: ReactNode }) {
 export function useApp() {
   const context = useContext(Context)
   if (!context) throw new Error('AppProvider is required')
-  return {
-    ...context,
-    allRecipes: context.state.recipeBook
-      ? [...context.state.recipeBook, ...context.state.customRecipes]
-      : [...recipes, ...context.state.customRecipes],
-    shoppingItems: getShoppingItems(context.state),
-    groups: context.state.groups ?? [],
-  }
+  return context
 }

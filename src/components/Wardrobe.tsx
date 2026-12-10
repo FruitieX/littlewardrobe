@@ -92,10 +92,10 @@ export function Wardrobe() {
   const [filters, setFilters] = useState(false),
     [editing, setEditing] = useState<Garment | null>(null)
   const [photoJobs, setPhotoJobs] = useState<PhotoJobView[]>([])
-  const garments = state.garments ?? [],
-    children = state.children ?? [],
-    locations = state.locations ?? [],
-    listings = state.saleListings ?? []
+  const garments = state.garments,
+    children = state.children,
+    locations = state.locations,
+    listings = state.saleListings
   const owned = garments.filter((g) => !['sold', 'donated'].includes(g.status))
   const shown = useMemo(
     () =>
@@ -604,14 +604,14 @@ function GarmentEditor({
       initial.aiUncertainFields ?? [],
     ),
     [needsTag, setNeedsTag] = useState(initial.aiNeedsTagPhoto ?? false)
-  const children = state.children ?? [],
-    locations = state.locations ?? [],
-    exists = (state.garments ?? []).some((v) => v.id === g.id)
+  const children = state.children,
+    locations = state.locations,
+    exists = state.garments.some((v) => v.id === g.id)
   const baseline = useRef(initial)
   const draft = useRef(g)
   draft.current = g
   useEffect(() => {
-    const latest = state.garments?.find((value) => value.id === initial.id)
+    const latest = state.garments.find((value) => value.id === initial.id)
     if (!latest) return
     const next = { ...draft.current },
       previous = { ...baseline.current }
@@ -1083,9 +1083,7 @@ function GarmentEditor({
         <ErrorMessage error={error} />
         <div className="editor-footer">
           {exists &&
-            !(state.saleListings ?? []).some((l) =>
-              l.garmentIds.includes(g.id),
-            ) && (
+            !state.saleListings.some((l) => l.garmentIds.includes(g.id)) && (
               <button
                 type="button"
                 className="text-button danger"
@@ -1098,9 +1096,7 @@ function GarmentEditor({
                     update(
                       (s) => ({
                         ...s,
-                        garments: (s.garments ?? []).filter(
-                          (v) => v.id !== g.id,
-                        ),
+                        garments: s.garments.filter((v) => v.id !== g.id),
                       }),
                       'Deleted clothing',
                     )
@@ -1366,7 +1362,7 @@ function Family({
                         (s) => ({
                           ...s,
                           children: children.filter((c) => c.id !== child.id),
-                          garments: (s.garments ?? []).map((g) => ({
+                          garments: s.garments.map((g) => ({
                             ...g,
                             childId: g.childId === child.id ? '' : g.childId,
                             nextChildId:
@@ -1449,7 +1445,7 @@ function Family({
                           locations: locations.filter(
                             (l) => l.id !== location.id,
                           ),
-                          garments: (s.garments ?? []).map((g) => ({
+                          garments: s.garments.map((g) => ({
                             ...g,
                             locationId:
                               g.locationId === location.id ? '' : g.locationId,
@@ -1654,7 +1650,7 @@ function ListingEditor({
     garments.filter((g) => initial.garmentIds.includes(g.id)),
   )
   const [baseline, setBaseline] = useState<SaleListing | null>(
-    (state.saleListings ?? []).find((v) => v.id === initial.id) ?? null,
+    state.saleListings.find((v) => v.id === initial.id) ?? null,
   )
   const [l, setL] = useState(initial),
     [message, setMessage] = useState(''),
@@ -1664,7 +1660,7 @@ function ListingEditor({
     photos = items
       .flatMap((g) => g.photos)
       .filter((p) => l.platform !== 'vinted' || p.kind !== 'enhanced')
-  const saved = (state.saleListings ?? []).some((v) => v.id === l.id),
+  const saved = state.saleListings.some((v) => v.id === l.id),
     reviewed = ['approved', 'listed'].includes(l.status)
   function change<K extends keyof SaleListing>(key: K, value: SaleListing[K]) {
     setL((prev) => ({
@@ -2030,7 +2026,7 @@ function ListingEditor({
                       ...items.flatMap((g) =>
                         recordChanges('garments', g, { ...g, status: 'sold' }),
                       ),
-                      ...(state.saleListings ?? [])
+                      ...state.saleListings
                         .filter(
                           (v) =>
                             v.id !== l.id &&
@@ -2080,9 +2076,7 @@ function ListingEditor({
                   update(
                     (s) => ({
                       ...s,
-                      saleListings: (s.saleListings ?? []).filter(
-                        (v) => v.id !== l.id,
-                      ),
+                      saleListings: s.saleListings.filter((v) => v.id !== l.id),
                     }),
                     'Deleted sale draft',
                   )

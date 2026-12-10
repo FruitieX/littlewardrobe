@@ -63,109 +63,12 @@ pub async fn mutate(
         }
         let before = snapshot.state.clone();
         let detail = match &input.operation {
-            Operation::ApplyProposal {
-                proposal_id,
-                shopping_indices,
-                recipe_ids,
-                days,
-            } => {
-                let stored:Option<(String,bool,i64)>=tx.query_row("SELECT proposal,applied,created_at FROM ai_proposals WHERE id=?1 AND household_id=?2",params![proposal_id,actor.household_id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?;
-                let (stored, applied, created) =
-                    stored.ok_or_else(|| ApiError::bad("This proposal no longer exists."))?;
-                if applied || created < Utc::now().timestamp() - 86400 {
-                    return Err(ApiError::bad(
-                        "This proposal has expired or was already applied. Ask for a fresh suggestion.",
-                    ));
+            Operation::Patch { changes, label } => {
+                if changes.len() > 500 {
+                    return Err(ApiError::bad("Too many changes in one operation."));
                 }
-                let proposal: crate::ai::AssistantProposal = serde_json::from_str(&stored)?;
-                if snapshot.revision != proposal.base_revision {
-                    return Err(ApiError::conflict());
-                }
-                let selected_shopping = shopping_indices
-                    .iter()
-                    .map(|index| {
-                        proposal
-                            .shopping
-                            .get(*index)
-                            .cloned()
-                            .ok_or_else(|| ApiError::bad("Invalid shopping selection."))
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                let selected_meals = days
-                    .iter()
-                    .map(|day| {
-                        proposal
-                            .plan
-                            .iter()
-                            .find(|meal| meal.day == *day)
-                            .ok_or_else(|| ApiError::bad("Invalid meal selection."))
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                let mut selected_recipe_ids = recipe_ids
-                    .iter()
-                    .cloned()
-                    .collect::<std::collections::BTreeSet<_>>();
-                for meal in &selected_meals {
-                    if proposal
-                        .recipes
-                        .iter()
-                        .any(|recipe| recipe.id == meal.recipe_id)
-                    {
-                        selected_recipe_ids.insert(meal.recipe_id.clone());
-                    }
-                }
-                let selected_recipes = selected_recipe_ids
-                    .iter()
-                    .map(|id| {
-                        proposal
-                            .recipes
-                            .iter()
-                            .find(|recipe| recipe.id == *id)
-                            .cloned()
-                            .ok_or_else(|| ApiError::bad("Invalid recipe selection."))
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                let needed = selected_shopping
-                    .iter()
-                    .chain(
-                        selected_recipes
-                            .iter()
-                            .flat_map(|recipe| recipe.ingredients.iter()),
-                    )
-                    .map(|ingredient| ingredient.product_id.clone())
-                    .collect::<std::collections::BTreeSet<_>>();
-                snapshot.state.custom_products.extend(
-                    proposal
-                        .products
-                        .into_iter()
-                        .filter(|product| needed.contains(&product.id)),
-                );
-                snapshot.state.recipe_book.extend(selected_recipes);
-                for meal in selected_meals {
-                    snapshot
-                        .state
-                        .plan
-                        .insert(meal.day.clone(), meal.recipe_id.clone());
-                    snapshot
-                        .state
-                        .servings
-                        .insert(meal.day.clone(), meal.servings);
-                    snapshot.state.meal_feedback.remove(&meal.day);
-                }
-                let today = domain::today(&snapshot.state);
-                domain::apply(
-                    &mut snapshot.state,
-                    &Operation::AddIngredients {
-                        ingredients: selected_shopping,
-                        multiplier: 1.0,
-                    },
-                    &today,
-                )?;
-                tx.execute(
-                    "UPDATE ai_proposals SET applied=1 WHERE id=?1 AND household_id=?2",
-                    params![proposal_id, actor.household_id],
-                )?;
-                json!({"proposalId":proposal_id,"shopping":shopping_indices.len(),"recipes":selected_recipe_ids.len(),"days":days})
+                domain::apply_changes(&mut snapshot.state, changes)?;
+                json!({"label":label})
             }
             Operation::Undo { event_id } => {
                 let found: Option<(String, bool)> = tx
@@ -203,32 +106,10 @@ pub async fn mutate(
                     "DELETE FROM events WHERE household_id=?1",
                     [&actor.household_id],
                 )?;
-                snapshot.state.purchases.clear();
-                snapshot.state.suggestion_feedback.clear();
-                snapshot.state.meal_feedback.clear();
                 json!({"cleared":true})
             }
-            operation => {
-                let today = domain::today(&snapshot.state);
-                domain::apply(&mut snapshot.state, operation, &today)?
-            }
         };
-        if !snapshot
-            .state
-            .stores
-            .iter()
-            .any(|store| store.id == snapshot.state.store_id)
-        {
-            snapshot.state.store_id = snapshot
-                .state
-                .stores
-                .first()
-                .ok_or_else(|| ApiError::bad("Keep at least one shop."))?
-                .id
-                .clone();
-        }
         domain::validate(&snapshot.state)?;
-        crate::icon_jobs::enqueue_new(&tx, &actor.household_id, &before, &snapshot.state)?;
         crate::clothing::invalidate_approvals(&before, &mut snapshot.state);
         crate::clothing::validate(&snapshot.state)?;
         crate::clothing::validate_images(&tx, &actor.household_id, &snapshot.state)?;
@@ -238,17 +119,11 @@ pub async fn mutate(
             .as_str()
             .unwrap_or("change")
             .to_string();
-        let mut detail = if let Operation::Patch { changes, .. } = &input.operation {
+        let detail = if let Operation::Patch { changes, .. } = &input.operation {
             json!({"changes":changes,"detail":detail})
         } else {
             detail
         };
-        if let Some(store) = &input.store_id {
-            if !before.stores.iter().any(|candidate| candidate.id == *store) {
-                return Err(ApiError::bad("This shop no longer exists."));
-            }
-            detail["storeId"] = json!(store);
-        }
         snapshot.revision += 1;
         Database::save(&tx, &actor.household_id, &snapshot)?;
         tx.execute("INSERT INTO events(id,household_id,actor,kind,at,detail,changes) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![input.id,actor.household_id,actor.user.name,kind,Utc::now().to_rfc3339(),serde_json::to_string(&detail)?,serde_json::to_string(&changes)?])?;
@@ -361,9 +236,6 @@ pub struct StoredImage {
     pub mime: &'static str,
 }
 pub fn encode_image(bytes: &[u8]) -> Result<StoredImage> {
-    encode_image_at_size(bytes, 1600)
-}
-pub fn encode_image_at_size(bytes: &[u8], edge: u32) -> Result<StoredImage> {
     let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|_| ApiError::bad("Use a JPG, PNG, or WebP image."))?;
@@ -388,11 +260,11 @@ pub fn encode_image_at_size(bytes: &[u8], edge: u32) -> Result<StoredImage> {
     let mut decoded = image::DynamicImage::from_decoder(decoder)
         .map_err(|_| ApiError::bad("The image is damaged or too large."))?;
     decoded.apply_orientation(orientation);
-    let image = decoded.thumbnail(edge, edge);
+    let image = decoded.thumbnail(1600, 1600);
     let mut encoded = Vec::new();
     let transparent =
         image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel[3] < 255);
-    let mime = if transparent || edge == 256 {
+    let mime = if transparent {
         image::codecs::webp::WebPEncoder::new_lossless(&mut encoded)
             .encode(
                 image.to_rgba8().as_raw(),
@@ -482,27 +354,9 @@ pub async fn delete_image(
             .sale_listings
             .iter()
             .any(|item| item.photos.contains(&url))
-        || state
-            .items
-            .iter()
-            .any(|item| item.image.as_deref() == Some(&url))
-        || state
-            .stores
-            .iter()
-            .any(|store| store.image.as_deref() == Some(&url))
-        || state
-            .custom_products
-            .iter()
-            .any(|product| product.image.as_deref() == Some(&url))
-        || state
-            .recipe_book
-            .iter()
-            .chain(&state.custom_recipes)
-            .any(|recipe| recipe.image == url)
-        || state.product_images.values().any(|image| image == &url)
     {
         return Err(ApiError::bad(
-            "Remove this image from its recipe or product first.",
+            "Remove this photo from its garment or sale draft first.",
         ));
     }
     conn.execute(
@@ -677,7 +531,16 @@ pub async fn restore(
         )?;
         remap_images(&mut detail, &remap);
         remap_images(&mut changes, &remap);
-        let _: Vec<Change> = serde_json::from_value(changes.clone())?;
+        let recorded: Vec<Change> = serde_json::from_value(changes)?;
+        let changes = recorded
+            .iter()
+            .filter(|change| domain::COLLECTIONS.contains(&change.collection.as_str()))
+            .cloned()
+            .collect::<Vec<_>>();
+        // Backups from before schema version 10 also hold shopping-list history.
+        if changes.is_empty() && !recorded.is_empty() {
+            continue;
+        }
         imported.push((
             Uuid::new_v4().to_string(),
             actor.to_string(),
@@ -695,13 +558,7 @@ pub async fn restore(
         if previous.revision != input.expected_revision {
             return Err(ApiError::conflict());
         }
-        for table in [
-            "events",
-            "uploads",
-            "ai_proposals",
-            "companion_jobs",
-            "clothing_photo_jobs",
-        ] {
+        for table in ["events", "uploads", "companion_jobs", "clothing_photo_jobs"] {
             tx.execute(
                 &format!("DELETE FROM {table} WHERE household_id=?1"),
                 [&actor.household_id],
@@ -720,9 +577,8 @@ pub async fn restore(
             )?;
         }
         for (id, member, kind, at, detail, changes, undone) in imported {
-            tx.execute("INSERT INTO events(id,household_id,actor,kind,at,detail,changes,undone) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,actor.household_id,member,kind,at,detail.to_string(),changes.to_string(),undone])?;
+            tx.execute("INSERT INTO events(id,household_id,actor,kind,at,detail,changes,undone) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,actor.household_id,member,kind,at,detail.to_string(),serde_json::to_string(&changes)?,undone])?;
         }
-        crate::icon_jobs::cancel_all(&tx, &actor.household_id)?;
         // Reject references to images outside the restored household.
         let text = serde_json::to_string(&state)?;
         for part in text.split("/api/images/").skip(1) {

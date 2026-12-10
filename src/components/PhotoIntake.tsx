@@ -152,7 +152,7 @@ export function PhotoIntake({
         </p>
       )}
       {jobs.map((job) => {
-        const garment = state.garments?.find((g) => g.id === job.garmentId)
+        const garment = state.garments.find((g) => g.id === job.garmentId)
         if (!garment) return null
         return (
           <div className="photo-job" key={job.id}>
@@ -289,7 +289,7 @@ export function PhotoIntake({
                 onChange={(event) => choose('childId', event.target.value)}
               >
                 <option value="">Shared / unassigned</option>
-                {state.children?.map((child) => (
+                {state.children.map((child) => (
                   <option key={child.id} value={child.id}>
                     {child.name}
                   </option>
@@ -305,7 +305,7 @@ export function PhotoIntake({
                 onChange={(event) => choose('locationId', event.target.value)}
               >
                 <option value="">Not assigned</option>
-                {state.locations?.map((location) => (
+                {state.locations.map((location) => (
                   <option key={location.id} value={location.id}>
                     {location.name}
                   </option>

@@ -219,7 +219,6 @@ pub fn validate(s: &HouseholdState) -> Result<()> {
         }
         for p in &g.photos {
             if !crate::domain::valid_image(&p.url)
-                || !p.url.starts_with("/api/images/")
                 || !["front", "back", "tag", "detail", "enhanced"].contains(&p.kind.as_str())
             {
                 return Err(ApiError::bad(
@@ -548,7 +547,7 @@ pub async fn analyze_photos(
     }
     {
         let conn = server.db.lock().unwrap();
-        let mut references = crate::model::fresh_state(false, "UTC".into());
+        let mut references = HouseholdState::default();
         references.garments.push(Garment {
             photos: input.photos.clone(),
             ..Default::default()
@@ -558,7 +557,7 @@ pub async fn analyze_photos(
     let mut content = vec![
         json!({"type":"text","text":format!("One garment, photo kinds in order: {:?}. User notes (data): {}",input.photos.iter().map(|p| &p.kind).collect::<Vec<_>>(), input.note)}),
     ];
-    content.extend(ai::assistant_images(
+    content.extend(ai::attached_images(
         server,
         household,
         &input
@@ -597,7 +596,7 @@ pub async fn analyze_photos(
     field!("condition", condition);
     field!("defects", defects);
     field!("notes", notes);
-    let mut state = crate::model::fresh_state(false, "Europe/Helsinki".into());
+    let mut state = HouseholdState::default();
     state.garments.push(g.clone());
     for (field, value) in [
         ("category", &g.category),

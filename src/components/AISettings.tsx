@@ -12,10 +12,8 @@ type ProviderConfig = {
   model: string
   imageModel: string
   imageSize: string
-  autoItemIcons: boolean
   responseFormat: string
   tokenParameter: string
-  prompts: { assistant: string; itemImage: string; recipeImage: string }
 }
 const defaults: ProviderConfig = {
   transport: 'api',
@@ -25,10 +23,8 @@ const defaults: ProviderConfig = {
   model: '',
   imageModel: '',
   imageSize: '1024x1024',
-  autoItemIcons: false,
   responseFormat: 'json',
   tokenParameter: 'max_completion_tokens',
-  prompts: { assistant: '', itemImage: '', recipeImage: '' },
 }
 
 export function AISettings() {
@@ -398,9 +394,8 @@ export function AISettings() {
                 )}
               </select>
               <small>
-                Recipe photo size; your model must support it. GPT Image 2 item
-                icons request 816 × 816 and are saved at 256 × 256. The personal
-                companion may return a different generation size.
+                Size requested for background edits; your model must support it.
+                The personal companion may return a different size.
               </small>
             </label>
           </details>
@@ -470,7 +465,7 @@ export function AISettings() {
             ? 'The current companion will stop working until you install the new pairing token on your agent machine.'
             : confirmation === 'revoke'
               ? 'This stops the companion for your whole family. You will need to pair it again to reconnect.'
-              : 'This removes the saved provider settings and credentials and revokes companion access for your whole family. You will need to configure the assistant again. Recipes and shopping lists are kept.'
+              : 'This removes the saved provider settings and credentials and revokes companion access for your whole family. You will need to configure the assistant again. Your wardrobe is kept.'
         }
       >
         {error && (

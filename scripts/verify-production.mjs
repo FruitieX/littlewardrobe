@@ -207,8 +207,6 @@ try {
     name: 'Sam',
     password: 'a long browser test password',
     householdName: 'Our family',
-    timeZone: 'Europe/Helsinki',
-    samples: false,
   })
   const invitation = await call(owner, '/invitations', 'POST', {
     email: 'partner@example.test',
@@ -269,7 +267,6 @@ try {
     responseFormat: 'json',
     tokenParameter: 'omit',
     reasoningEffort: '',
-    autoItemIcons: false,
   }
   await call(owner, '/ai/config', 'PUT', {
     config,

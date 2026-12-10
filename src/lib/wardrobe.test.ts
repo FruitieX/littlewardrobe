@@ -7,7 +7,6 @@ import {
   recordChanges,
 } from './wardrobe'
 import { diffState, optimistic } from './sync'
-import { initialState } from './data'
 
 describe('family clothing operations', () => {
   it('compares printed numeric sizes only within their size systems', () => {
@@ -45,16 +44,18 @@ describe('family clothing operations', () => {
       },
     ])
     const concurrent = {
-      ...initialState(),
       garments: [{ ...original, notes: 'Other device note' }],
+      children: [],
+      locations: [],
+      saleListings: [],
     }
     const result = optimistic(concurrent, {
       type: 'patch',
       label: 'Edited name',
       changes,
     })
-    expect(result.garments?.[0].name).toBe('My edit')
-    expect(result.garments?.[0].notes).toBe('Other device note')
+    expect(result.garments[0].name).toBe('My edit')
+    expect(result.garments[0].notes).toBe('Other device note')
     expect(recordChanges('garments', null, original)[0].before).toBe(null)
   })
   it('makes Finnish bundles and preserves originals while excluding enhanced photos', () => {
@@ -88,7 +89,6 @@ describe('family clothing operations', () => {
     const listing = { ...manualListing([garment], 'tori'), status: 'approved' }
     const changed = { ...garment, size: '104' }
     const before = {
-      ...initialState(),
       garments: [garment],
       children: [],
       locations: [],
@@ -116,7 +116,7 @@ describe('family clothing operations', () => {
       label: 'Size correction',
       changes,
     })
-    expect(applied.garments?.[0].size).toBe('104')
-    expect(applied.saleListings?.[0].status).toBe('draft')
+    expect(applied.garments[0].size).toBe('104')
+    expect(applied.saleListings[0].status).toBe('draft')
   })
 })

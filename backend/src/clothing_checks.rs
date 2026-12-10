@@ -26,7 +26,7 @@ fn photo(server: &Server, owner_cookie: &str, source: &str) -> String {
 
 #[test]
 fn unreviewed_background_details_cannot_approve_a_sale() {
-    let mut state = model::fresh_state(false, "UTC".into());
+    let mut state = model::HouseholdState::default();
     let mut item: clothing::Garment = serde_json::from_value(garment()).unwrap();
     item.ai_review = true;
     let url = "/api/images/00000000-0000-4000-8000-000000000001".to_string();
@@ -592,7 +592,7 @@ async fn clothing_references_cannot_cross_households_and_invalid_data_rolls_back
             "INSERT INTO households(id,name,state,revision) VALUES(?1,'Other',?2,0)",
             rusqlite::params![
                 household,
-                serde_json::to_string(&model::fresh_state(false, "UTC".into())).unwrap()
+                serde_json::to_string(&model::HouseholdState::default()).unwrap()
             ],
         )
         .unwrap();
