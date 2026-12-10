@@ -170,22 +170,6 @@
   justify-self: center;
   transform: rotate(-3deg);
 }
-.art-sweater {
-  transform: rotate(5deg);
-  color: #b9956c;
-  width: 220px;
-  height: 205px;
-  background: radial-gradient(ellipse, #f9ead6 25%, transparent 68%);
-  display: grid;
-  place-items: center;
-}
-.art-sweater svg {
-  width: 200px;
-  height: 200px;
-  fill: #d8ba8d;
-  stroke: #b4905e;
-  filter: drop-shadow(4px 9px 5px #564d2420);
-}
 .art-card {
   position: absolute;
   bottom: 9px;
@@ -202,31 +186,6 @@
   font-weight: 500;
   color: #657289;
   transform: rotate(3deg);
-}
-.art-spark {
-  position: absolute;
-  color: #6b7991;
-  font-size: 36px;
-}
-.art-spark.a {
-  right: -10px;
-  top: 28px;
-}
-.art-spark.b {
-  left: 8px;
-  top: 15px;
-  font-size: 24px;
-  color: #cfa47a;
-}
-.art-size {
-  position: absolute;
-  right: -34px;
-  bottom: 44px;
-  font-family: 'DM Sans', sans-serif;
-  font-style: italic;
-  font-size: 15px;
-  color: #6c7a93;
-  transform: rotate(6deg);
 }
 .wardrobe-stats {
   display: grid;
@@ -1242,14 +1201,6 @@ summary:focus-visible {
     min-height: 0;
     margin-top: 12px;
   }
-  .art-sweater {
-    width: 115px;
-    height: 120px;
-  }
-  .art-sweater svg {
-    width: 114px;
-    height: 114px;
-  }
   .art-card {
     left: -21px;
     bottom: -9px;
@@ -1261,19 +1212,6 @@ summary:focus-visible {
   .art-card svg {
     width: 11px;
     height: 11px;
-  }
-  .art-spark.a {
-    font-size: 24px;
-    right: -5px;
-    top: 7px;
-  }
-  .art-spark.b {
-    font-size: 17px;
-    left: -3px;
-    top: 2px;
-  }
-  .art-size {
-    display: none;
   }
   .wardrobe-intro .primary-button {
     font-size: 11px;
@@ -1483,11 +1421,6 @@ summary:focus-visible {
   position: absolute;
   inset: 0;
 }
-@media (max-width: 900px) {
-  .art-size {
-    right: -8px;
-  }
-}
 
 /* Little Wardrobe: denim, apricot and stitched clothing labels. */
 :root {
@@ -1548,11 +1481,6 @@ body,
 }
 .household-label {
   color: #e4edfc;
-}
-.wardrobe-header .connection-status {
-  background: #ffffff18;
-  color: #fff;
-  border-color: #ffffff40;
 }
 .sync-dot {
   background: #ffd0bd;
@@ -1720,8 +1648,7 @@ body,
 .wardrobe-pill {
   font-size: 11px;
 }
-.form label,
-.ai-form label {
+.form label {
   color: #405475;
 }
 .form input,
