@@ -23,8 +23,8 @@ base64 = "=0.23.1"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 async-stream = "=0.3.6"
 tower-http = { version = "=0.7.1", features = ["fs", "trace", "limit", "set-header", "catch-panic"] }
-tracing = "=0.1.44"
-tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+tracing = "=0.1.45"
+tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }
 
 [dev-dependencies]
 tower = { version = "=0.5.3", features = ["util"] }
