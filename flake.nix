@@ -22,6 +22,8 @@
         pname = "littlewardrobe-api"; version = "0.1.0";
         src = pkgs.lib.cleanSourceWith {src = ./backend; filter = path: type: !(builtins.elem (baseNameOf path) ["target" "bindings"]);};
         cargoLock.lockFile = ./backend/Cargo.lock;
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ pkgs.aws-lc pkgs.sqlite ];
         # reqwest verifies TLS with the platform store, so tests need CA certificates.
         nativeCheckInputs = [ pkgs.cacert ];
       };
