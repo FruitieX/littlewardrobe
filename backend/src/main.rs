@@ -20,7 +20,7 @@ use axum::{
     extract::{DefaultBodyLimit, Request},
     http::{HeaderValue, StatusCode},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{delete, get, post, put},
 };
 use error::{ApiError, Result};
@@ -154,17 +154,63 @@ pub fn app(server: Server) -> Router {
                 "/api/{*path}",
                 axum::routing::any(|| async { StatusCode::NOT_FOUND }),
             )
-            .fallback_service(tower_http::services::ServeDir::new(&directory).fallback(
-                tower_http::services::ServeFile::new(
-                    std::path::Path::new(&directory).join("_shell.html"),
-                ),
-            ))
+            .fallback_service(static_frontend(&directory))
     } else {
         router
     }
 }
+fn static_frontend(directory: &str) -> Router {
+    Router::new()
+        .fallback_service(tower_http::services::ServeDir::new(directory).fallback(
+            tower_http::services::ServeFile::new(
+                std::path::Path::new(directory).join("_shell.html"),
+            ),
+        ))
+        .layer(middleware::from_fn(static_cache))
+}
+/// Caching for the built web app: hashed assets forever, everything else never
+/// without asking.
+async fn static_cache(mut request: Request, next: Next) -> Response {
+    let immutable = request.uri().path().starts_with("/assets/");
+    let worker = request.uri().path() == "/sw.js";
+    // Nix gives files fixed mtimes, and ServeDir derives ETags from mtime and size,
+    // so neither can identify a new release: a 304 here would pin browsers to a
+    // shell whose assets are gone.
+    for name in [
+        "if-modified-since",
+        "if-none-match",
+        "if-unmodified-since",
+        "if-match",
+        "if-range",
+    ] {
+        request.headers_mut().remove(name);
+    }
+    let mut response = next.run(request).await;
+    response.headers_mut().remove("etag");
+    response.headers_mut().remove("last-modified");
+    // The shell fallback is for page routes. HTML in place of a missing script
+    // would leave a blank page instead of a visible failure.
+    if immutable
+        && response
+            .headers()
+            .get("content-type")
+            .is_some_and(|value| value.as_bytes().starts_with(b"text/html"))
+    {
+        response = StatusCode::NOT_FOUND.into_response();
+    }
+    let policy = if worker {
+        "no-store"
+    } else if immutable && response.status().is_success() {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    response
+        .headers_mut()
+        .insert("cache-control", HeaderValue::from_static(policy));
+    response
+}
 fn panic_response(_: Box<dyn std::any::Any + Send + 'static>) -> Response {
-    use axum::response::IntoResponse;
     ApiError::internal("Request handler panicked").into_response()
 }
 

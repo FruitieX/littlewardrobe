@@ -1618,3 +1618,49 @@ fn stored_state(server: &Server) -> (u32, String) {
         })
         .unwrap()
 }
+
+#[tokio::test]
+async fn a_cached_shell_does_not_outlive_a_release() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join("assets")).unwrap();
+    // Same size and mtime in both releases, as in real Nix builds.
+    let write = |path: &str, text: &str| {
+        let file = directory.path().join(path);
+        std::fs::write(&file, text).unwrap();
+        std::fs::File::open(&file)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1))
+            .unwrap();
+    };
+    write("_shell.html", "<html>First release</html>");
+    write("assets/app-abcd1234.js", "console.log('release')");
+    let router = static_frontend(directory.path().to_str().unwrap());
+    let get = |path: &str, etag: Option<axum::http::HeaderValue>| {
+        let mut request = Request::builder()
+            .uri(path)
+            .header("if-modified-since", "Thu, 01 Jan 1970 00:00:01 GMT");
+        if let Some(etag) = etag {
+            request = request.header("if-none-match", etag);
+        }
+        router.clone().oneshot(request.body(Body::empty()).unwrap())
+    };
+    let first = get("/", None).await.unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    assert_eq!(first.headers()["cache-control"], "no-cache");
+    let etag = first.headers().get("etag").cloned();
+    write("_shell.html", "<html>Newer release</html>");
+    let newer = get("/", etag).await.unwrap();
+    assert_eq!(newer.status(), StatusCode::OK);
+    let bytes = newer.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(bytes.as_ref(), b"<html>Newer release</html>");
+
+    let asset = get("/assets/app-abcd1234.js", None).await.unwrap();
+    assert_eq!(asset.status(), StatusCode::OK);
+    assert_eq!(
+        asset.headers()["cache-control"],
+        "public, max-age=31536000, immutable"
+    );
+    let missing = get("/assets/gone-abcd1234.js", None).await.unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(missing.headers()["cache-control"], "no-cache");
+}
